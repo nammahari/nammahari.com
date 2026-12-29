@@ -1,0 +1,17 @@
+{
+	"name": "nammahari",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"setup": "wrangler d1 migrations apply DB --local",
+		"dev": "wrangler dev --ip 127.0.0.1 --port 5190",
+		"test": "node --test",
+		"deploy": "wrangler deploy --domain nammahari.com --domain www.nammahari.com"
+	},
+	"dependencies": {
+		"jose": "6.3.1"
+	},
+	"devDependencies": {
+		"wrangler": "4.177.0"
+	}
+}

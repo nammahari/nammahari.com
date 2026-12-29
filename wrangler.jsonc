@@ -1,0 +1,14 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "nammahari",
+	"main": "src/worker.js",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"preview_urls": false,
+	"assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/admin", "/admin/*"] },
+	"d1_databases": [{ "binding": "DB", "database_name": "nammahari", "database_id": "1699c24f-d788-4843-8093-a9c109000e9b", "preview_database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+	"r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "nammahari-photos" }],
+	// Both come from the Cloudflare Access application. While they are empty, /admin stays shut.
+	"vars": { "ACCESS_TEAM": "https://nammahari.cloudflareaccess.com", "ACCESS_AUD": "f66c81ce73bb209f2f9d1c9b1dc61545a964fd296768621d8cf282077ef6b6cf" },
+	"observability": { "enabled": true, "traces": { "enabled": true } }
+}
