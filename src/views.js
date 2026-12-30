@@ -74,7 +74,7 @@ export function home(h) {
 		<div class="shelf" id="shelf"></div>
 		<ul class="tiles">${h.projects.map(tile).join('')}</ul>
 	</section>
-	${step('tree', 'h2', h.good)}
+	${step('home', 'h2', h.good)}
 	<section class="turn">
 		<h2>${esc(words.join(' '))} <span class="end-word">${esc(last)}<span class="stop" id="stop"></span></span></h2>
 	</section>`,
