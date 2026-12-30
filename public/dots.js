@@ -57,14 +57,23 @@ function inArrow(x, y) {
 	return hit;
 }
 
-function inLeaf(x, y, ax, ay, bx, by, w) {
-	const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
-	const t = ((x - ax) * dx + (y - ay) * dy) / len / len;
-	return t > 0 && t < 1 && Math.abs((x - ax) * dy - (y - ay) * dx) / len < w * Math.sin(Math.PI * t ** .85);
-}
+// A shade tree with the visitor sitting under it.
+const CROWN = [[.5, .22, .21], [.24, .36, .21], [.76, .36, .21], [.36, .5, .16], [.64, .5, .16], [.5, .4, .2]];
 
-const inPlant = (x, y) =>
-	inLeaf(x, y, .5, .56, .97, .1, .17) || inLeaf(x, y, .5, .7, .03, .3, .16) || (Math.abs(x - .5) < .03 && y > .5 && y < .99);
+const inTree = (x, y) =>
+	CROWN.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r) || (y > .5 && Math.abs(x - .5) < .08 + Math.max(0, y - .82) * .8);
+
+function shade() {
+	let pts;
+	// Both halves mirror each other, so the few dots left over share a place.
+	for (let g = .03; !pts || pts.length >= COUNT; g += .0002) {
+		pts = [];
+		for (let y = .95; y > 0; y -= g)
+			for (let x = g / 2; x < .5; x += g)
+				if (inTree(.5 + x, y)) pts.push([.5 - x, y], [.5 + x, y]);
+	}
+	return [[.8, .94], ...Array.from({ length: COUNT - 1 }, (_, i) => pts[i % pts.length])];
+}
 
 // Moves the point nearest to (x, y) to the front, so it becomes the orange dot.
 function lead(pts, x, y) {
@@ -91,7 +100,7 @@ const hello = lead(scattered(), .35, .6);
 const people = follow(hello, lead(crowd(), .62, .36));
 const idea = follow(people, lead(filled(inArrow), .2, .02));
 const shelf = idea.map((p, i) => [p[0], i]).sort((a, b) => a[0] - b[0]).reduce((out, [, i], n) => (out[i] = [n / (COUNT - 1), .5], out), []);
-const plant = follow(idea, lead(filled(inPlant), .95, .1));
+const tree = follow(idea, shade());
 const late = Array.from({ length: COUNT }, (_, i) => i ? random() : 0);
 
 export function startDots(canvas, game) {
@@ -133,7 +142,7 @@ export function startDots(canvas, game) {
 			figure('people', people, 'drift'),
 			figure('idea', idea, 'aim'),
 			{ at: box(el('work')).y + box(el('work')).h / 2, b: s, pts: row, live: 'hop', r: s.w * gap * .3, lead: Math.max(5, s.w * .0065) },
-			figure('plant', plant, 'sway'),
+			figure('tree', tree, 'sway'),
 			// Everyone else drops away and the orange dot ends the sentence.
 			{ at: t.y, b: { x: 0, y: f.y, w, h: 0 }, pts: shelf, r: 0, stop: [t.x + t.w / 2, t.y + t.h / 2], lead: t.w / 2 },
 			{ at: document.documentElement.scrollHeight - h / 2, b: { x: 0, y: f.y, w, h: 0 }, pts: shelf, r: 0, stop: [ball.x, ball.y + scrollY], lead: ball.r },
@@ -234,7 +243,7 @@ export function startDots(canvas, game) {
 		ctx.fillStyle = ink;
 		ctx.beginPath();
 		for (let i = COUNT - 1; i >= 0; i--) {
-			// Plants grow from the ground up. Everything else moves in loose order.
+			// The tree grows from the ground up. Everything else moves in loose order.
 			const wait = b.live === 'sway' && i ? 1 - b.pts[i][1] : late[i];
 			const p = smooth(clamp(t * 1.5 - wait * .5));
 			const from = p < 1 ? place(a, i, now) : null, to = p > 0 ? place(b, i, now) : null;
