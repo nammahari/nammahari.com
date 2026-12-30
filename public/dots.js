@@ -116,10 +116,11 @@ export function startDots(canvas, game) {
 	const ctx = canvas.getContext('2d');
 	const still = matchMedia('(prefers-reduced-motion: reduce)');
 	const dark = matchMedia('(prefers-color-scheme: dark)');
+	const noHover = matchMedia('(hover: none)');
 	const el = id => document.getElementById(id);
 	const push = Array.from({ length: COUNT }, () => [0, 0, 0, 0]);
 	const mouse = { x: -1e4, y: -1e4, on: false }, you = [0, 0];
-	let steps = [], ink, accent, w, h, turnArrow = 0, hovered = null, footTop = 0;
+	let steps = [], ink, accent, w, h, turnArrow = 0, hovered = null, touched = null, footTop = 0;
 
 	const box = node => {
 		const r = node.getBoundingClientRect();
@@ -191,9 +192,19 @@ export function startDots(canvas, game) {
 		turnArrow += (to - turnArrow) * .08;
 	}
 
+	// Without a pointer to hover, scrolling past the shelf rolls the orange dot along it.
+	function roll(c) {
+		if (!noHover.matches) return;
+		const [before, s, after] = steps.slice(2, 5), wide = s.b.w / 4;
+		const from = s.at - (s.at - before.at) * .3, to = s.at + (after.at - s.at) * .3;
+		const left = s.b.x + clamp((c - from) / (to - from)) * (s.b.w - wide);
+		hovered = touched || { left, right: left + wide };
+	}
+
 	function shove(i, x, y) {
 		const p = push[i], dx = x + p[0] - mouse.x, dy = y + p[1] - scrollY - mouse.y, d = Math.hypot(dx, dy) || 1;
-		const reach = Math.min(120, w * .1);
+		// A finger hides more than a pointer does, so it reaches further.
+		const reach = noHover.matches ? 90 : Math.min(120, w * .1);
 		if (mouse.on && d < reach) {
 			const f = (1 - d / reach) * 3.2;
 			p[2] += dx / d * f;
@@ -244,6 +255,7 @@ export function startDots(canvas, game) {
 		// Hold each figure for a while before and after its turn.
 		const t = clamp(((c - a.at) / (b.at - a.at) - .16) / .68);
 		aim();
+		roll(c);
 
 		let first;
 		ctx.fillStyle = ink;
@@ -289,16 +301,26 @@ export function startDots(canvas, game) {
 	}
 
 	addEventListener('pointermove', e => { if (e.pointerType === 'mouse') Object.assign(mouse, { x: e.clientX, y: e.clientY, on: true }); });
-	document.documentElement.addEventListener('pointerleave', () => { mouse.on = false; });
-	// A tap or click sends a ripple through the dots. On a touch screen it also calls the orange one over.
+	document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') mouse.on = false; });
+	// Touch events keep coming while the page scrolls, pointer events do not.
 	let leave;
+	const finger = e => {
+		if (e.target.closest('#game')) return;
+		const { clientX, clientY } = e.touches[0];
+		Object.assign(mouse, { x: clientX, y: clientY, on: true });
+		clearTimeout(leave);
+	};
+	const lift = () => {
+		clearTimeout(leave);
+		leave = setTimeout(() => { mouse.on = false; }, 1800);
+	};
+	addEventListener('touchstart', finger, { passive: true });
+	addEventListener('touchmove', finger, { passive: true });
+	addEventListener('touchend', lift);
+	addEventListener('touchcancel', lift);
+	// A tap or click sends a ripple through the dots.
 	addEventListener('pointerdown', e => {
 		if (e.target.closest('a, button, #game')) return;
-		if (e.pointerType !== 'mouse') {
-			Object.assign(mouse, { x: e.clientX, y: e.clientY, on: true });
-			clearTimeout(leave);
-			leave = setTimeout(() => { mouse.on = false; }, 1800);
-		}
 		const c = scrollY + h / 2, s = steps.slice(0, 5).reduce((m, x) => Math.abs(x.at - c) < Math.abs(m.at - c) ? x : m);
 		for (let i = 0; i < COUNT; i++) {
 			const [x, y] = place(s, i, performance.now()), dx = x - e.clientX, dy = y - scrollY - e.clientY, d = Math.hypot(dx, dy) || 1;
@@ -308,7 +330,7 @@ export function startDots(canvas, game) {
 		}
 	});
 	for (const tile of document.querySelectorAll('.tiles a')) {
-		const on = () => { hovered = tile.getBoundingClientRect(); }, off = () => { hovered = null; };
+		const on = () => { hovered = touched = tile.getBoundingClientRect(); }, off = () => { hovered = touched = null; };
 		tile.addEventListener('pointerenter', on);
 		tile.addEventListener('pointerleave', off);
 		tile.addEventListener('focus', on);

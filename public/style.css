@@ -62,7 +62,7 @@ h1, h2 { font-weight: 500; font-size: clamp(44px, 5.85vw, 104px); line-height: 1
 .stop { display: inline-block; width: .3em; height: .3em; margin-left: .08em; }
 
 .end { padding: 0 12px 12px; }
-.game { position: relative; display: flex; flex-direction: column; min-height: max(760px, 52vw); background: var(--accent); color: var(--on-accent); border-radius: 32px; padding: 40px 32px 0; overflow: hidden; touch-action: manipulation; }
+.game { position: relative; display: flex; flex-direction: column; min-height: max(760px, 52vw); background: var(--accent); color: var(--on-accent); border-radius: 32px; padding: 40px 32px 0; overflow: hidden; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .say { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
 .say p { max-width: 14.5em; }
 .links { display: flex; align-items: center; gap: 28px; font-weight: 500; }
@@ -135,7 +135,8 @@ h1, h2 { font-weight: 500; font-size: clamp(44px, 5.85vw, 104px); line-height: 1
 	.text h2 { font-size: 22px; }
 	.card img { width: 88px; }
 	.end { padding: 0 8px 8px; }
-	.game { min-height: 600px; border-radius: 24px; padding: 28px 20px 0; }
+	/* Room under the letters keeps taps clear of the phone's own bottom bar. */
+	.game { min-height: 690px; border-radius: 24px; padding: 28px 20px 96px; }
 	.say { flex-direction: column; }
 	.links { gap: 20px; }
 	.note { right: 20px; }
