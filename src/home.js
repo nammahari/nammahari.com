@@ -6,7 +6,7 @@ export const HOME = {
 	built: 'A few that got built',
 	projects: [
 		{ name: 'Yaar Ivar', text: 'A party game. Phone on your forehead, friends shouting clues.', url: 'https://yaarupa.com', image: '/img/yaar.jpg' },
-		{ name: 'tamilnadu.tech', text: 'Tech meetups across Tamil Nadu, on one page.', url: 'https://tamilnadu.tech', image: '/img/tamilnadu.jpg' },
+		{ name: 'tamilnadu.tech', text: 'Tech meetups across Tamil Nadu, on one page. Made with Justin.', url: 'https://tamilnadu.tech', image: '/img/tamilnadu.jpg' },
 		{ name: 'Tamil computing wiki', text: 'Tamil fonts, dictionaries and tools.', url: 'https://wiki.tamilnadu.tech', image: '/img/wiki.svg' },
 		{ name: 'podu.pics', text: 'Turn a picture into a link. Made with Justin.', url: 'https://podu.pics', image: '/img/podu.jpg' },
 	],
