@@ -5,7 +5,7 @@ export const HOME = {
 	idea: { title: 'Then somebody has an idea.', text: 'And I help build it. Mostly small things, free and open, so anyone can use them or take them apart.' },
 	built: 'A few that got built',
 	projects: [
-		{ name: 'Yaarupa', text: 'A party game. You know who everyone is, except yourself.', url: 'https://yaarupa.com', image: '/img/yaar.jpg' },
+		{ name: 'Yaarupa', text: 'A party game. You know who everyone is, except yourself.', url: 'https://yaarupa.com', image: '/img/yaarupa.jpg' },
 		{ name: 'tamilnadu.tech', text: 'Tech meetups across Tamil Nadu, on one page. Made with Justin.', url: 'https://tamilnadu.tech', image: '/img/tamilnadu.jpg' },
 		{ name: 'Tamil computing wiki', text: 'Tamil fonts, dictionaries and tools.', url: 'https://wiki.tamilnadu.tech', image: '/img/wiki.svg' },
 		{ name: 'podu.pics', text: 'Turn a picture into a link. Made with Justin.', url: 'https://podu.pics', image: '/img/podu.jpg' },
