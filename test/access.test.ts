@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { allowed } from '../src/access.js';
+import { allowed } from '../src/access.ts';
 
 const env = { ACCESS_TEAM: 'https://team.example.com', ACCESS_AUD: 'admin-app' };
 const ours = await generateKeyPair('RS256'), theirs = await generateKeyPair('RS256');
@@ -10,7 +10,7 @@ globalThis.fetch = async () => Response.json({ keys: [jwk] });
 
 const token = ({ key = ours.privateKey, iss = env.ACCESS_TEAM, aud = env.ACCESS_AUD, exp = '5m' } = {}) =>
 	new SignJWT({}).setProtectedHeader({ alg: 'RS256', kid: 'k' }).setIssuer(iss).setAudience(aud).setIssuedAt().setExpirationTime(exp).sign(key);
-const ask = (t, e = env, url = 'https://nammahari.com/admin') => allowed(new Request(url, { headers: t ? { 'cf-access-jwt-assertion': t } : {} }), e);
+const ask = (t: string | null, e: Parameters<typeof allowed>[1] = env, url = 'https://nammahari.com/admin') => allowed(new Request(url, { headers: t ? { 'cf-access-jwt-assertion': t } : {} }), e);
 
 test('only a token Cloudflare signed for this app opens the admin', async () => {
 	assert.equal(await ask(await token()), true);

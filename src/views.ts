@@ -1,9 +1,15 @@
-import { blocks, esc, lang } from '../public/text.js';
+import { blocks, esc, lang } from '../shared/text.ts';
+import type { Home, Part, Post, Project } from '../shared/types.ts';
 
-const day = (iso, month) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month, year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
-const link = (href, words, here) => `<a href="${href}"${here ? ' aria-current="page"' : ''}>${words}</a>`;
+// A post as a page shows it. It has no date until it is live.
+export type Shown = { live: Post; published_at: string | null };
+export type LivePost = { id: string; slug: string; live: Post; published_at: string };
+type Page = { title: string; description?: string; here?: string; body: string; email: string; dots?: boolean };
 
-function page({ title, description = '', here = '', body, email, dots }) {
+const day = (iso: string, month: 'short' | 'long') => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month, year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
+const link = (href: string, words: string, here = false) => `<a href="${href}"${here ? ' aria-current="page"' : ''}>${words}</a>`;
+
+function page({ title, description = '', here = '', body, email, dots }: Page) {
 	return `<!doctype html>
 <html lang="en">
 <head>
@@ -52,8 +58,8 @@ ${body}
 </html>`;
 }
 
-export function home(h) {
-	const step = (id, tag, s, first) => `<section class="step${first ? ' first' : ''}">
+export function home(h: Home) {
+	const step = (id: string, tag: 'h1' | 'h2', s: Part & { you?: string }, first = false) => `<section class="step${first ? ' first' : ''}">
 		<div>
 			<${tag}>${esc(s.title)}</${tag}>
 			${s.text ? `<p class="big">${esc(s.text)}</p>` : ''}
@@ -61,9 +67,9 @@ export function home(h) {
 		</div>
 		<div class="stage" id="${id}"></div>
 	</section>`;
-	const tile = p => `<li><a href="${esc(p.url)}"><span class="pic"><img src="${esc(p.image)}" alt="" loading="lazy"></span><strong>${esc(p.name)}</strong><small>${esc(p.text)}</small></a></li>`;
+	const tile = (p: Project) => `<li><a href="${esc(p.url)}"><span class="pic"><img src="${esc(p.image)}" alt="" loading="lazy"></span><strong>${esc(p.name)}</strong><small>${esc(p.text)}</small></a></li>`;
 	// The orange dot is the full stop of the last line.
-	const words = h.turn.replace(/\.$/, '').split(' '), last = words.pop();
+	const words = h.turn.replace(/\.$/, '').split(' '), last = words.pop() ?? '';
 	return page({
 		title: 'Hari', description: h.hello.text, email: h.email, dots: true,
 		body: `${step('hello', 'h1', h.hello, true)}
@@ -81,8 +87,8 @@ export function home(h) {
 	});
 }
 
-export function writing(posts, email) {
-	const row = p => `<li><a href="/writing/${encodeURIComponent(p.slug)}"><span${lang(p.live.title)}>${esc(p.live.title)}</span><time datetime="${p.published_at}">${day(p.published_at, 'short')}</time></a></li>`;
+export function writing(posts: LivePost[], email: string) {
+	const row = (p: LivePost) => `<li><a href="/writing/${encodeURIComponent(p.slug)}"><span${lang(p.live.title)}>${esc(p.live.title)}</span><time datetime="${p.published_at}">${day(p.published_at, 'short')}</time></a></li>`;
 	return page({
 		title: 'Writing, Hari', here: 'writing', email,
 		body: `<div class="plain">
@@ -92,7 +98,7 @@ export function writing(posts, email) {
 	});
 }
 
-export function post(p, email) {
+export function post(p: Shown, email: string) {
 	return page({
 		title: p.live.title, description: p.live.summary, here: 'writing', email,
 		body: `<article class="post">
@@ -106,13 +112,13 @@ export function post(p, email) {
 	});
 }
 
-export const missing = email => page({
+export const missing = (email: string) => page({
 	title: 'This page isn’t here', here: 'none', email,
 	body: `<div class="plain"><h1>This page isn’t here.</h1><p class="big ways"><a href="/">Go home</a><a href="/writing">Read the writing</a></p></div>`,
 });
 
-export function feed(posts, origin) {
-	const item = p => {
+export function feed(posts: LivePost[], origin: string) {
+	const item = (p: LivePost) => {
 		const url = `${origin}/writing/${encodeURIComponent(p.slug)}`;
 		const html = blocks(p.live.blocks).replace(/(src|href)="\//g, `$1="${origin}/`);
 		return `<item><title>${esc(p.live.title)}</title><link>${url}</link><guid isPermaLink="false">${p.id}</guid><pubDate>${new Date(p.published_at).toUTCString()}</pubDate><description>${esc(html)}</description></item>`;

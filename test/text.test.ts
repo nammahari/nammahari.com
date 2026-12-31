@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blocks, inline, plain, slugify } from '../public/text.js';
-import { cleanPost, problem } from '../src/clean.js';
+import { blocks, inline, plain, slugify } from '../shared/text.ts';
+import { cleanPost, problem } from '../src/clean.ts';
 
 test('marks', () => {
 	assert.equal(inline('a **b** *c* `d`'), 'a <strong>b</strong> <em>c</em> <code>d</code>');
@@ -31,6 +31,6 @@ test('addresses', () => {
 });
 
 test('an empty post cannot go live', () => {
-	assert.equal(problem('post', cleanPost({})).field, 'title');
-	assert.equal(problem('post', cleanPost({ title: 'x' })).field, 'body');
+	assert.equal(problem({ kind: 'post', draft: cleanPost({}) })?.field, 'title');
+	assert.equal(problem({ kind: 'post', draft: cleanPost({ title: 'x' }) })?.field, 'body');
 });

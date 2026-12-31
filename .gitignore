@@ -1,3 +1,7 @@
 node_modules
 .wrangler
 .dev.vars
+# Made by `npm run build` and `npm run types`
+public/site.js
+public/admin/admin.js
+worker-configuration.d.ts

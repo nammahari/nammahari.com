@@ -1,24 +1,30 @@
-import { slugify } from '../public/text.js';
-import { allowed } from './access.js';
-import { cleanHome, cleanPost, problem } from './clean.js';
-import { HOME } from './home.js';
-import * as views from './views.js';
+import { slugify } from '../shared/text.ts';
+import type { Action, Doc, Home, ListItem } from '../shared/types.ts';
+import { allowed } from './access.ts';
+import { cleanHome, cleanPost, problem } from './clean.ts';
+import { HOME } from './home.ts';
+import * as views from './views.ts';
+
+// A row of the docs table. The three contents are stored as JSON.
+type Row = Omit<Doc, 'draft' | 'live' | 'previous'> & { draft: string; live: string | null; previous: string | null };
+type LiveRow = { id: string; slug: string; live: string; published_at: string };
+type Body = { version?: unknown; draft?: unknown; slug?: unknown };
 
 const MAX_DOC = 512 * 1024, MAX_PHOTO = 10 * 1024 * 1024;
-const PHOTOS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+const PHOTOS: Record<string, string | undefined> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 const CSP = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-const html = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+const html = (body: string, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const now = () => new Date().toISOString();
 
 export default {
 	async fetch(req, env) {
-		let res;
+		let res: Response;
 		try {
 			res = await route(req, env);
 		} catch (e) {
-			console.error(JSON.stringify({ at: new URL(req.url).pathname, error: e.message, stack: e.stack }));
+			console.error(JSON.stringify({ at: new URL(req.url).pathname, error: String(e), stack: e instanceof Error ? e.stack : undefined }));
 			res = new Response('Something broke on our side. Please try again.', { status: 500 });
 		}
 		res = new Response(res.body, res);
@@ -27,9 +33,9 @@ export default {
 		res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
 		return res;
 	},
-};
+} satisfies ExportedHandler<Env>;
 
-async function route(req, env) {
+async function route(req: Request, env: Env) {
 	const url = new URL(req.url), path = url.pathname;
 	if (url.hostname.startsWith('www.')) return Response.redirect(`https://${url.hostname.slice(4)}${path}${url.search}`, 301);
 	if (path === '/admin' || path.startsWith('/admin/')) return admin(req, env, path);
@@ -42,32 +48,34 @@ async function route(req, env) {
 	if (path === '/') return html(views.home(h));
 	if (path === '/writing') return html(views.writing(await posts(env, 500), h.email));
 	if (path.startsWith('/writing/')) {
-		const p = await env.DB.prepare("SELECT * FROM docs WHERE slug = ? AND kind = 'post' AND live IS NOT NULL AND deleted_at IS NULL").bind(decode(path.slice(9))).first();
-		if (p) return html(views.post(open(p), h.email));
+		const p = await env.DB.prepare("SELECT id, slug, live, published_at FROM docs WHERE slug = ? AND kind = 'post' AND live IS NOT NULL AND deleted_at IS NULL").bind(decode(path.slice(9))).first<LiveRow>();
+		if (p) return html(views.post(openLive(p), h.email));
 	}
 	return html(views.missing(h.email), 404);
 }
 
-const decode = s => { try { return decodeURIComponent(s); } catch { return ''; } };
-const open = r => ({ ...r, draft: JSON.parse(r.draft), live: r.live && JSON.parse(r.live) });
+const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return ''; } };
+const parse = (s: string | null) => s === null ? null : JSON.parse(s);
+const open = (r: Row): Doc => ({ ...r, draft: parse(r.draft), live: parse(r.live), previous: parse(r.previous) });
+const openLive = (r: LiveRow): views.LivePost => ({ ...r, live: parse(r.live) });
 
-async function liveHome(env) {
-	const r = await env.DB.prepare("SELECT live FROM docs WHERE id = 'home'").first();
+async function liveHome(env: Env): Promise<Home> {
+	const r = await env.DB.prepare("SELECT live FROM docs WHERE id = 'home'").first<{ live: string | null }>();
 	return r?.live ? JSON.parse(r.live) : HOME;
 }
 
-async function posts(env, limit) {
-	const { results } = await env.DB.prepare("SELECT * FROM docs WHERE kind = 'post' AND live IS NOT NULL AND deleted_at IS NULL ORDER BY published_at DESC LIMIT ?").bind(limit).all();
-	return results.map(open);
+async function posts(env: Env, limit: number) {
+	const { results } = await env.DB.prepare("SELECT id, slug, live, published_at FROM docs WHERE kind = 'post' AND live IS NOT NULL AND deleted_at IS NULL ORDER BY published_at DESC LIMIT ?").bind(limit).all<LiveRow>();
+	return results.map(openLive);
 }
 
-async function photo(env, key) {
+async function photo(env: Env, key: string) {
 	const o = await env.PHOTOS.get(key);
 	if (!o) return new Response('Not found', { status: 404 });
-	return new Response(o.body, { headers: { 'content-type': o.httpMetadata.contentType, 'cache-control': 'public, max-age=31536000, immutable' } });
+	return new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType ?? 'application/octet-stream', 'cache-control': 'public, max-age=31536000, immutable' } });
 }
 
-async function admin(req, env, path) {
+async function admin(req: Request, env: Env, path: string) {
 	const api = path.startsWith('/admin/api/');
 	if (!await allowed(req, env)) return api ? json({ error: 'Signed out.' }, 401) : html(views.shut, 403);
 
@@ -89,36 +97,36 @@ async function admin(req, env, path) {
 		return doc ? json(doc) : json({ error: 'This post is gone.' }, 404);
 	}
 	if (req.method === 'PUT' && !action) return save(req, env, id);
-	if (req.method === 'POST' && action) return act(req, env, id, action);
+	if (req.method === 'POST' && action) return act(req, env, id, action as Action);
 	return json({ error: 'Method not allowed.' }, 405);
 }
 
-async function find(env, id) {
-	const r = await env.DB.prepare('SELECT * FROM docs WHERE id = ? AND deleted_at IS NULL').bind(id).first();
-	if (r) return { ...open(r), previous: r.previous && JSON.parse(r.previous) };
-	return id === 'home' ? { id, kind: 'home', version: 0, draft: HOME, live: HOME } : null;
+async function find(env: Env, id: string): Promise<Doc | null> {
+	const r = await env.DB.prepare('SELECT * FROM docs WHERE id = ? AND deleted_at IS NULL').bind(id).first<Row>();
+	if (r) return open(r);
+	return id === 'home' ? { id, kind: 'home', slug: null, version: 0, published_at: null, draft: HOME, live: HOME, previous: null } : null;
 }
 
-async function list(env) {
-	const { results } = await env.DB.prepare("SELECT id, slug, json_extract(draft, '$.title') AS title, live IS NOT NULL AS live FROM docs WHERE kind = 'post' AND deleted_at IS NULL ORDER BY COALESCE(published_at, updated_at) DESC").all();
+async function list(env: Env) {
+	const { results } = await env.DB.prepare("SELECT id, slug, json_extract(draft, '$.title') AS title, live IS NOT NULL AS live FROM docs WHERE kind = 'post' AND deleted_at IS NULL ORDER BY COALESCE(published_at, updated_at) DESC").all<ListItem>();
 	return json(results);
 }
 
-async function preview(env, id) {
+async function preview(env: Env, id: string) {
 	const doc = await find(env, id);
 	if (!doc) return html(views.missing(HOME.email), 404);
 	return html(doc.kind === 'home' ? views.home(doc.draft) : views.post({ ...doc, live: doc.draft }, (await liveHome(env)).email));
 }
 
 // Returns the parsed body, or null when it is too big or not JSON.
-async function body(req) {
+async function body(req: Request): Promise<Body | null> {
 	if (Number(req.headers.get('content-length') ?? Infinity) > MAX_DOC) return null;
 	try { return await req.json(); } catch { return null; }
 }
 
-async function save(req, env, id) {
+async function save(req: Request, env: Env, id: string) {
 	const b = await body(req);
-	if (!b || !Number.isInteger(b.version)) return json({ error: 'This is too long to save as one post.' }, 413);
+	if (!b || typeof b.version !== 'number' || !Number.isInteger(b.version)) return json({ error: 'This is too long to save as one post.' }, 413);
 	const isHome = id === 'home', draft = JSON.stringify(isHome ? cleanHome(b.draft) : cleanPost(b.draft));
 	const r = b.version === 0
 		? await env.DB.prepare('INSERT INTO docs (id, kind, draft, live, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(id, isHome ? 'home' : 'post', draft, isHome ? JSON.stringify(HOME) : null, now()).run()
@@ -126,7 +134,7 @@ async function save(req, env, id) {
 	return r.meta.changes ? json({ version: b.version + 1 }) : json({ error: 'This changed somewhere else.' }, 409);
 }
 
-async function act(req, env, id, action) {
+async function act(req: Request, env: Env, id: string, action: Action) {
 	const b = await body(req);
 	if (!b) return json({ error: 'Bad request.' }, 400);
 	if (action === 'restore') {
@@ -151,8 +159,8 @@ async function act(req, env, id, action) {
 	return json(action === 'delete' ? {} : await find(env, id));
 }
 
-async function publish(env, doc, b) {
-	const wrong = problem(doc.kind, doc.draft);
+async function publish(env: Env, doc: Doc, b: Body) {
+	const wrong = problem(doc);
 	if (wrong) return json(wrong, 422);
 	let slug = doc.slug;
 	// The address is fixed once a post is live, so links to it keep working.
@@ -167,8 +175,8 @@ async function publish(env, doc, b) {
 	return json(await find(env, doc.id));
 }
 
-async function upload(req, env) {
-	const type = req.headers.get('content-type'), ext = PHOTOS[type], length = Number(req.headers.get('content-length'));
+async function upload(req: Request, env: Env) {
+	const type = req.headers.get('content-type') ?? '', ext = PHOTOS[type], length = Number(req.headers.get('content-length'));
 	if (!ext) return json({ error: 'Use a JPG, PNG, WebP or GIF.' }, 415);
 	if (!length || length > MAX_PHOTO) return json({ error: 'That photo is over 10 MB.' }, 413);
 	const key = `${crypto.randomUUID()}.${ext}`;

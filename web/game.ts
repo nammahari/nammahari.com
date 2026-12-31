@@ -1,21 +1,26 @@
 // Footer game. The dot of the i is a ball. Pass it to every letter once.
 
+import { find } from './find.ts';
+
+type Point = { x: number; y: number };
+type Flight = { from: Point; to: Point; start: number; ms: number; high: number; done?: () => void };
+export type Game = ReturnType<typeof startGame>;
+
 const EARLY = 260, LATE = 200;
 
-export function startGame(root) {
-	const word = root.querySelector('.word'), note = root.querySelector('.note'), ball = root.querySelector('#ball');
+export function startGame(root: HTMLElement) {
+	const word = find('.word', HTMLElement, root), note = find('.note', HTMLElement, root), ball = find('#ball', HTMLElement, root);
 	const still = matchMedia('(prefers-reduced-motion: reduce)');
 	const LAST = 8;
-	let letters = [], spots = [], base = 0, r = 28;
-	let mode = 'idle', left = [], round = 0, target = -1, caught = false, flight = null, arrived = false, pos = { x: 0, y: 0 };
+	let spots: Point[] = [], base = 0, r = 28;
+	let mode: 'idle' | 'play' | 'end' = 'idle', left: number[] = [], round = 0, target = -1, caught = false, flight: Flight | null = null, arrived = false, pos: Point = { x: 0, y: 0 };
 
-	word.innerHTML = '';
-	for (const ch of 'nammaharı') {
+	const letters = [...'nammaharı'].map(ch => {
 		const s = document.createElement('span');
 		s.textContent = ch;
-		word.append(s);
-	}
-	letters = [...word.children];
+		return s;
+	});
+	word.replaceChildren(...letters);
 
 	function fit() {
 		const css = getComputedStyle(root), room = root.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
@@ -36,15 +41,15 @@ export function startGame(root) {
 		if (mode === 'idle') put(spots[LAST]);
 	}
 
-	function put(p) {
+	function put(p: Point) {
 		pos = { x: p.x, y: p.y };
 		ball.style.transform = `translate(${p.x - r}px, ${p.y - r}px)`;
 	}
 
-	const say = t => { note.textContent = t; };
-	const buzz = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
+	const say = (t: string) => { note.textContent = t; };
+	const buzz = (ms: number | number[]) => { if (navigator.vibrate) navigator.vibrate(ms); };
 
-	function pop(i, high = 1) {
+	function pop(i: number, high = 1) {
 		if (still.matches) return;
 		letters[i].animate([
 			{ transform: 'translateY(0)' },
@@ -53,11 +58,11 @@ export function startGame(root) {
 		], { duration: 380, easing: 'cubic-bezier(.23, 1, .32, 1)' });
 	}
 
-	function fly(to, ms, high, done) {
+	function fly(to: Point, ms: number, high: number, done?: () => void) {
 		flight = { from: pos, to, start: performance.now(), ms, high, done };
 	}
 
-	function turn(i) {
+	function turn(i: number) {
 		letters[i].classList.remove('duck');
 		letters[i].classList.add('done');
 		pop(i);
@@ -111,8 +116,8 @@ export function startGame(root) {
 		rest();
 	}
 
-	function tap(i) {
-		if (mode !== 'play') return;
+	function tap(i: number) {
+		if (mode !== 'play' || !flight) return;
 		const off = performance.now() - flight.start - flight.ms;
 		if (i === target && off > -EARLY) {
 			// An early tap counts, but the ball still has to land first.
@@ -123,7 +128,7 @@ export function startGame(root) {
 		pop(i, .5);
 	}
 
-	function frame(now) {
+	function frame(now: number) {
 		requestAnimationFrame(frame);
 		if (!flight) return;
 		const f = flight, t = Math.max(0, (now - f.start) / f.ms);
@@ -144,14 +149,14 @@ export function startGame(root) {
 		if (mode === 'idle') start();
 	});
 	root.addEventListener('pointerdown', e => {
-		if (mode !== 'play' || e.target.closest('a')) return;
+		if (mode !== 'play' || (e.target as Element).closest('a')) return;
 		const x = e.clientX - root.getBoundingClientRect().left;
 		tap(spots.reduce((b, s, i) => Math.abs(s.x - x) < Math.abs(spots[b].x - x) ? i : b, 0));
 	});
 	addEventListener('keydown', e => {
 		if (mode !== 'play') return;
 		if (e.key === 'Escape') stop();
-		else if (e.key >= '1' && e.key <= '9') tap(e.key - 1);
+		else if (e.key >= '1' && e.key <= '9') tap(Number(e.key) - 1);
 	});
 	new IntersectionObserver(([e]) => { if (!e.isIntersecting) stop(); }).observe(word);
 	new ResizeObserver(fit).observe(root);
@@ -165,7 +170,7 @@ export function startGame(root) {
 			return { x: o.left + spots[LAST].x, y: o.top + spots[LAST].y, r };
 		},
 		// The dot that travels down the page hands over to the ball here.
-		arrive(on) {
+		arrive(on: boolean) {
 			if (on === arrived) return;
 			arrived = on;
 			ball.classList.toggle('away', !on);

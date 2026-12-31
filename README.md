@@ -11,7 +11,15 @@ One Cloudflare Worker serves the site and the admin. Posts and the home page liv
 
 Open http://localhost:5190 and http://localhost:5190/admin. `LOCAL_ADMIN` only works on localhost.
 
+    npm run check
     npm test
+
+`check` is the type check. It also runs before every deploy.
+
+## Where things are
+
+- `src/` is the Worker, `web/` is what runs in the browser, and `shared/` is used by both. It is all TypeScript.
+- `npm run build` turns `web/` into `public/site.js` and `public/admin/admin.js`. Dev and deploy run it for you.
 
 ## Put it live
 

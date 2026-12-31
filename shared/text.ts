@@ -1,14 +1,17 @@
 // Post text, shared by the site and the editor.
 // Inline marks are stored as **bold**, *italic*, `code` and [words](link). A backslash keeps the next character plain.
 
-export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-export const plain = s => s.replace(/([\\*`[\]])/g, '\\$1');
-export const safeLink = u => /^(https?:\/\/|mailto:|\/(?!\/))/i.test(u);
-export const lang = s => /[\u0B80-\u0BFF]/.test(s) ? ' lang="ta"' : '';
+import type { Block } from './types.ts';
+
+const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = (s: string | number) => String(s).replace(/[&<>"']/g, c => ENTITIES[c]);
+export const plain = (s: string) => s.replace(/([\\*`[\]])/g, '\\$1');
+export const safeLink = (u: string) => /^(https?:\/\/|mailto:|\/(?!\/))/i.test(u);
+export const lang = (s: string) => /[\u0B80-\u0BFF]/.test(s) ? ' lang="ta"' : '';
 
 const MARK = /\\([\\*`[\]])|`((?:\\.|[^`\\])+)`|\*\*((?:\\.|[^\\])+?)\*\*(?!\*)|\*((?:\\.|\*\*(?:\\.|[^*\\])+\*\*|[^*\\])+)\*|\[((?:\\.|[^\]\\])+)\]\(([^)\s]+)\)|\n/g;
 
-export function inline(s) {
+export function inline(s: string): string {
 	let out = '', at = 0;
 	for (const m of s.matchAll(MARK)) {
 		out += esc(s.slice(at, m.index));
@@ -23,7 +26,7 @@ export function inline(s) {
 	return out + esc(s.slice(at));
 }
 
-export function blocks(list) {
+export function blocks(list: Block[]) {
 	let out = '', open = false;
 	for (const b of list) {
 		if (open && b.type !== 'li') [out, open] = [out + '</ul>', false];
@@ -39,4 +42,4 @@ export function blocks(list) {
 	return out + (open ? '</ul>' : '');
 }
 
-export const slugify = s => s.toLowerCase().normalize('NFC').replace(/['’]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+export const slugify = (s: string) => s.toLowerCase().normalize('NFC').replace(/['’]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80);

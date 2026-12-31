@@ -1,10 +1,29 @@
 // One set of dots that rearranges itself as the page scrolls.
 // Dot 0 is the orange one, the visitor. It follows the pointer at first and ends the page as the ball in the footer game.
 
+import { find } from './find.ts';
+import type { Game } from './game.ts';
+
+type Point = [x: number, y: number];
+type Dot = [x: number, y: number, r: number];
+type Box = { x: number; y: number; w: number; h: number };
+type Span = { left: number; right: number };
+// One stop on the way down: where the dots stand and how they behave there.
+type Step = {
+	at: number;
+	leave?: number;
+	b: Box;
+	pts: Point[];
+	live?: 'drift' | 'aim' | 'hop' | 'stand';
+	r: number;
+	lead: number;
+	stop?: Point;
+};
+
 const COUNT = 190;
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const smooth = t => t * t * (3 - 2 * t);
-const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 let seed = 7;
 const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -12,11 +31,11 @@ const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 // Figures are lists of COUNT points in a 1x1 box.
 
 function scattered() {
-	const pts = [];
+	const pts: Point[] = [];
 	while (pts.length < COUNT) {
-		let best, far = -1;
+		let best: Point = [0, 0], far = -1;
 		for (let k = 0; k < 12; k++) {
-			const p = [random(), random()];
+			const p: Point = [random(), random()];
 			const d = Math.min(9, ...pts.map(q => Math.hypot(p[0] - q[0], p[1] - q[1])));
 			if (d > far) [far, best] = [d, p];
 		}
@@ -25,7 +44,7 @@ function scattered() {
 	return pts;
 }
 
-function crowd() {
+function crowd(): Point[] {
 	return Array.from({ length: COUNT }, (_, i) => {
 		const r = .49 * Math.sqrt((i + .5) / COUNT), a = i * 2.399963;
 		return [.5 + r * Math.cos(a), .5 + r * Math.sin(a)];
@@ -33,10 +52,10 @@ function crowd() {
 }
 
 // Fills a shape with a grid just fine enough to use every dot.
-function filled(inside) {
-	let lo = .02, hi = .12, best = [];
+function filled(inside: (x: number, y: number) => boolean) {
+	let lo = .02, hi = .12, best: Point[] = [];
 	for (let k = 0; k < 30; k++) {
-		const g = (lo + hi) / 2, pts = [];
+		const g = (lo + hi) / 2, pts: Point[] = [];
 		for (let y = g / 2; y < 1; y += g)
 			for (let x = g / 2; x < 1; x += g)
 				if (inside(x, y)) pts.push([x, y]);
@@ -48,7 +67,7 @@ function filled(inside) {
 
 const ARROW = [[.2, .02], [.2, .86], [.4, .67], [.53, .98], [.67, .92], [.54, .62], [.82, .62]];
 
-function inArrow(x, y) {
+function inArrow(x: number, y: number) {
 	let hit = false;
 	for (let i = 0, j = ARROW.length - 1; i < ARROW.length; j = i++) {
 		const [xi, yi] = ARROW[i], [xj, yj] = ARROW[j];
@@ -78,21 +97,21 @@ const HOUSE = [
 	'  #####    #####',
 ];
 
-function house() {
-	const pts = HOUSE.flatMap((row, y) => [...row].flatMap((c, x) => c === '#' ? [[(x + .5) / 18, (y + 1) / 18]] : []));
+function house(): Point[] {
+	const pts = HOUSE.flatMap((row, y) => [...row].flatMap((c, x): Point[] => c === '#' ? [[(x + .5) / 18, (y + 1) / 18]] : []));
 	// The few dots left over share a place.
 	return [[.5, .92], ...Array.from({ length: COUNT - 1 }, (_, i) => pts[i % pts.length])];
 }
 
 // Moves the point nearest to (x, y) to the front, so it becomes the orange dot.
-function lead(pts, x, y) {
-	const d = p => Math.hypot(p[0] - x, p[1] - y);
+function lead(pts: Point[], x: number, y: number) {
+	const d = (p: Point) => Math.hypot(p[0] - x, p[1] - y);
 	const i = pts.reduce((b, p, j) => d(p) < d(pts[b]) ? j : b, 0);
 	return [pts[i], ...pts.slice(0, i), ...pts.slice(i + 1)];
 }
 
 // Reorders a figure so each dot has a short way to go from the one before.
-function follow(prev, next) {
+function follow(prev: Point[], next: Point[]) {
 	const left = next.slice(1), out = [next[0]];
 	for (let i = 1; i < COUNT; i++) {
 		let b = 0, bd = 9;
@@ -108,21 +127,28 @@ function follow(prev, next) {
 const hello = lead(scattered(), .35, .6);
 const people = follow(hello, lead(crowd(), .62, .36));
 const idea = follow(people, lead(filled(inArrow), .2, .02));
-const shelf = idea.map((p, i) => [p[0], i]).sort((a, b) => a[0] - b[0]).reduce((out, [, i], n) => (out[i] = [n / (COUNT - 1), .5], out), []);
+const shelf: Point[] = [];
+idea.map((p, i) => ({ x: p[0], i })).sort((a, b) => a.x - b.x).forEach(({ i }, n) => { shelf[i] = [n / (COUNT - 1), .5]; });
 const home = follow(idea, house());
 const late = Array.from({ length: COUNT }, (_, i) => i ? random() : 0);
 
-export function startDots(canvas, game) {
+function pen(canvas: HTMLCanvasElement) {
 	const ctx = canvas.getContext('2d');
+	if (!ctx) throw new Error('This browser cannot draw the dots.');
+	return ctx;
+}
+
+export function startDots(canvas: HTMLCanvasElement, game: Game) {
+	const ctx = pen(canvas);
 	const still = matchMedia('(prefers-reduced-motion: reduce)');
 	const dark = matchMedia('(prefers-color-scheme: dark)');
 	const noHover = matchMedia('(hover: none)');
-	const el = id => document.getElementById(id);
+	const el = (id: string) => find('#' + id, HTMLElement);
 	const push = Array.from({ length: COUNT }, () => [0, 0, 0, 0]);
 	const mouse = { x: -1e4, y: -1e4, on: false }, you = [0, 0];
-	let steps = [], ink, accent, w, h, turnArrow = 0, hovered = null, touched = null, footTop = 0;
+	let steps: Step[] = [], ink = '', accent = '', w = 0, h = 0, turnArrow = 0, hovered: Span | null = null, touched: Span | null = null, footTop = 0;
 
-	const box = node => {
+	const box = (node: Element): Box => {
 		const r = node.getBoundingClientRect();
 		return { x: r.left, y: r.top + scrollY, w: r.width, h: r.height };
 	};
@@ -138,7 +164,7 @@ export function startDots(canvas, game) {
 		canvas.height = h * ratio;
 		ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
-		const figure = (id, pts, live) => {
+		const figure = (id: string, pts: Point[], live: Step['live']): Step => {
 			const b = box(el(id)), r = b.w * .0155;
 			return { at: b.y + b.h / 2, b, pts, live, r, lead: r * 1.9 };
 		};
@@ -146,7 +172,7 @@ export function startDots(canvas, game) {
 		footTop = f.y;
 		// A narrow row has no room for every dot side by side, so they share places.
 		const share = Math.ceil(COUNT * 3.6 / s.w), gap = 1 / Math.round((COUNT - 1) / share);
-		const row = shelf.map(p => [Math.round(p[0] / gap) * gap, .5]);
+		const row = shelf.map((p): Point => [Math.round(p[0] / gap) * gap, .5]);
 		steps = [
 			figure('hello', hello, 'drift'),
 			figure('people', people, 'drift'),
@@ -164,7 +190,7 @@ export function startDots(canvas, game) {
 		steps[5].at = Math.min(steps[5].at, steps[6].at - 200);
 	}
 
-	function place(step, i, now) {
+	function place(step: Step, i: number, now: number): Dot {
 		if (step.stop) {
 			if (!i) return [...step.stop, step.lead];
 			const p = step.pts[i];
@@ -196,7 +222,7 @@ export function startDots(canvas, game) {
 	}
 
 	// Without a pointer to hover, scrolling past the shelf rolls the orange dot along it.
-	function roll(c) {
+	function roll(c: number) {
 		if (!noHover.matches) return;
 		const [before, s, after] = steps.slice(2, 5), wide = s.b.w / 4;
 		const from = s.at - (s.at - before.at) * .3, to = s.at + (after.at - s.at) * .3;
@@ -204,7 +230,7 @@ export function startDots(canvas, game) {
 		hovered = touched || { left, right: left + wide };
 	}
 
-	function shove(i, x, y) {
+	function shove(i: number, x: number, y: number) {
 		const p = push[i], dx = x + p[0] - mouse.x, dy = y + p[1] - scrollY - mouse.y, d = Math.hypot(dx, dy) || 1;
 		// A finger hides more than a pointer does, so it reaches further.
 		const reach = noHover.matches ? 90 : Math.min(120, w * .1);
@@ -220,7 +246,7 @@ export function startDots(canvas, game) {
 	}
 
 	// While the dots are loose, the orange one comes to the pointer. On the shelf it rolls to the project being looked at.
-	function come(step, x, y, much) {
+	function come(step: Step, x: number, y: number, much: number) {
 		const { b } = step, mx = mouse.x, my = mouse.y + scrollY, m = 40;
 		const near = mouse.on && mx > b.x - m && mx < b.x + b.w + m && my > b.y - m && my < b.y + b.h + m;
 		let to = near ? [(mx - x) * much, (my - y) * much] : [0, 0];
@@ -229,7 +255,7 @@ export function startDots(canvas, game) {
 		you[1] += (to[1] - you[1]) * .12;
 	}
 
-	const disc = (x, y, r) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); };
+	const disc = (x: number, y: number, r: number) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); };
 
 	function drawStill() {
 		for (const s of steps.slice(0, 6)) {
@@ -246,7 +272,7 @@ export function startDots(canvas, game) {
 		game.arrive(true);
 	}
 
-	function draw(now) {
+	function draw(now: number) {
 		requestAnimationFrame(draw);
 		ctx.clearRect(0, 0, w, h);
 		if (still.matches) return drawStill();
@@ -260,18 +286,18 @@ export function startDots(canvas, game) {
 		aim();
 		roll(c);
 
-		let first;
+		let first: Dot = [0, 0, 0], ended = false;
 		ctx.fillStyle = ink;
 		ctx.beginPath();
 		for (let i = COUNT - 1; i >= 0; i--) {
 			// The house is built from the ground up. Everything else moves in loose order.
 			const wait = b.live === 'stand' && i ? 1 - b.pts[i][1] : late[i];
 			const p = smooth(clamp(t * 1.5 - wait * .5));
-			const from = p < 1 ? place(a, i, now) : null, to = p > 0 ? place(b, i, now) : null;
 			let x, y, r;
-			if (!to) [x, y, r] = from;
-			else if (!from) [x, y, r] = to;
+			if (p === 0) [x, y, r] = place(a, i, now);
+			else if (p === 1) [x, y, r] = place(b, i, now);
 			else {
+				const from = place(a, i, now), to = place(b, i, now);
 				// The last drop falls like a ball, everything else glides.
 				const fall = a.stop && !i ? p * p : p;
 				x = mix(from[0], to[0], p);
@@ -290,11 +316,14 @@ export function startDots(canvas, game) {
 				}
 			}
 			if (i) { if (r > .2) disc(x, y - scrollY, r); }
-			else first = [x, y, r, p];
+			else {
+				first = [x, y, r];
+				ended = p === 1;
+			}
 		}
 		ctx.fill();
 
-		const landed = k === 5 && first[3] === 1;
+		const landed = k === 5 && ended;
 		game.arrive(landed);
 		if (landed) return;
 		ctx.fillStyle = first[1] > footTop ? '#121211' : accent;
@@ -306,9 +335,9 @@ export function startDots(canvas, game) {
 	addEventListener('pointermove', e => { if (e.pointerType === 'mouse') Object.assign(mouse, { x: e.clientX, y: e.clientY, on: true }); });
 	document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') mouse.on = false; });
 	// Touch events keep coming while the page scrolls, pointer events do not.
-	let leave;
-	const finger = e => {
-		if (e.target.closest('#game')) return;
+	let leave: ReturnType<typeof setTimeout>;
+	const finger = (e: TouchEvent) => {
+		if ((e.target as Element).closest('#game')) return;
 		const { clientX, clientY } = e.touches[0];
 		Object.assign(mouse, { x: clientX, y: clientY, on: true });
 		clearTimeout(leave);
@@ -323,7 +352,7 @@ export function startDots(canvas, game) {
 	addEventListener('touchcancel', lift);
 	// A tap or click sends a ripple through the dots.
 	addEventListener('pointerdown', e => {
-		if (e.target.closest('a, button, #game')) return;
+		if ((e.target as Element).closest('a, button, #game')) return;
 		const c = scrollY + h / 2, s = steps.slice(0, 5).reduce((m, x) => Math.abs(x.at - c) < Math.abs(m.at - c) ? x : m);
 		for (let i = 0; i < COUNT; i++) {
 			const [x, y] = place(s, i, performance.now()), dx = x - e.clientX, dy = y - scrollY - e.clientY, d = Math.hypot(dx, dy) || 1;

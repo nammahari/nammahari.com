@@ -1,5 +1,7 @@
+import type { Home } from '../shared/types.ts';
+
 // What the home page says until it is edited in /admin.
-export const HOME = {
+export const HOME: Home = {
 	hello: { title: 'Hi, I’m Hari.', text: 'I like it when people and technology do some good together.', you: 'The orange dot is you. Come along.' },
 	people: { title: 'It starts with people.', text: 'I’ve helped run events, big and small. Put a few curious people in a room and something always happens.' },
 	idea: { title: 'Then somebody has an idea.', text: 'And I help build it. Mostly small things, free and open, so anyone can use them or take them apart.' },

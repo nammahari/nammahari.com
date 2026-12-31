@@ -1,7 +1,9 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "nammahari",
-	"main": "src/worker.js",
+	"main": "src/worker.ts",
+	// Runs before dev and deploy, and again when a browser file changes.
+	"build": { "command": "npm run build", "watch_dir": ["web", "shared"] },
 	"compatibility_date": "2026-12-01",
 	"workers_dev": false,
 	"preview_urls": false,

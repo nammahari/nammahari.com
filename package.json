@@ -5,13 +5,19 @@
 	"scripts": {
 		"setup": "wrangler d1 migrations apply DB --local",
 		"dev": "wrangler dev --ip 127.0.0.1 --port 5190",
+		"build": "esbuild web/site.ts web/admin/admin.ts --bundle --format=esm --target=es2022 --outbase=web --outdir=public",
+		"types": "wrangler types --strict-vars=false",
+		"check": "npm run types && tsc && tsc -p web",
 		"test": "node --test",
-		"deploy": "wrangler deploy --domain nammahari.com --domain www.nammahari.com"
+		"deploy": "npm run check && wrangler deploy --domain nammahari.com --domain www.nammahari.com"
 	},
 	"dependencies": {
 		"jose": "6.3.1"
 	},
 	"devDependencies": {
+		"@types/node": "26.6.12",
+		"esbuild": "0.28.2",
+		"typescript": "7.1.2",
 		"wrangler": "4.177.0"
 	}
 }
