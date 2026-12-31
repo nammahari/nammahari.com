@@ -158,6 +158,8 @@ export function startDots(canvas, game) {
 			{ at: t.y, b: { x: 0, y: f.y, w, h: 0 }, pts: shelf, r: 0, stop: [t.x + t.w / 2, t.y + t.h / 2], lead: t.w / 2 },
 			{ at: document.documentElement.scrollHeight - h / 2, b: { x: 0, y: f.y, w, h: 0 }, pts: shelf, r: 0, stop: [ball.x, ball.y + scrollY], lead: ball.r },
 		];
+		// The row waits for a tall list of projects to be read before it leaves.
+		steps[3].leave = Math.max(steps[3].at, steps[4].at - h * .8);
 		// A tall screen can reach the bottom before the sentence is centred.
 		steps[5].at = Math.min(steps[5].at, steps[6].at - 200);
 	}
@@ -254,7 +256,7 @@ export function startDots(canvas, game) {
 		while (k < steps.length - 2 && c > steps[k + 1].at) k++;
 		const a = steps[k], b = steps[k + 1];
 		// Hold each figure for a while before and after its turn.
-		const t = clamp(((c - a.at) / (b.at - a.at) - .16) / .68);
+		const from = a.leave ?? a.at, t = clamp(((c - from) / (b.at - from) - .16) / .68);
 		aim();
 		roll(c);
 
