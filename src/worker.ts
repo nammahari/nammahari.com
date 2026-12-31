@@ -13,6 +13,7 @@ type Body = { version?: unknown; draft?: unknown; slug?: unknown };
 const MAX_DOC = 512 * 1024, MAX_PHOTO = 10 * 1024 * 1024;
 const PHOTOS: Record<string, string | undefined> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 const CSP = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP_PUBLIC = CSP + "; script-src 'self' https://cloud.umami.is; connect-src 'self' https://gateway.umami.is";
 
 const html = (body: string, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -28,7 +29,7 @@ export default {
 			res = new Response('Something broke on our side. Please try again.', { status: 500 });
 		}
 		res = new Response(res.body, res);
-		res.headers.set('content-security-policy', CSP);
+		res.headers.set('content-security-policy', new URL(req.url).pathname.startsWith('/admin') ? CSP : CSP_PUBLIC);
 		res.headers.set('x-content-type-options', 'nosniff');
 		res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
 		return res;
@@ -115,7 +116,8 @@ async function list(env: Env) {
 async function preview(env: Env, id: string) {
 	const doc = await find(env, id);
 	if (!doc) return html(views.missing(HOME.email), 404);
-	return html(doc.kind === 'home' ? views.home(doc.draft) : views.post({ ...doc, live: doc.draft }, (await liveHome(env)).email));
+	const page = doc.kind === 'home' ? views.home(doc.draft) : views.post({ ...doc, live: doc.draft }, (await liveHome(env)).email);
+	return html(page.replace(views.UMAMI, ''));
 }
 
 // Returns the parsed body, or null when it is too big or not JSON.

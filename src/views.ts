@@ -9,6 +9,9 @@ type Page = { title: string; description?: string; here?: string; body: string; 
 const day = (iso: string, month: 'short' | 'long') => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month, year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
 const link = (href: string, words: string, here = false) => `<a href="${href}"${here ? ' aria-current="page"' : ''}>${words}</a>`;
 
+// Counts visits on the live site. Previews in /admin leave it out.
+export const UMAMI = '<script defer src="https://cloud.umami.is/script.js" data-website-id="1bf609bc-bd78-4707-990d-e5fb30f6de28" data-domains="nammahari.com"></script>';
+
 function page({ title, description = '', here = '', body, email, dots }: Page) {
 	return `<!doctype html>
 <html lang="en">
@@ -24,6 +27,7 @@ function page({ title, description = '', here = '', body, email, dots }: Page) {
 	<link rel="icon" href="/img/dot.svg">
 	<link rel="stylesheet" href="/style.css">
 	<script type="module" src="/site.js"></script>
+	${UMAMI}
 </head>
 <body>
 	<a class="skip" href="#main">Skip to content</a>
