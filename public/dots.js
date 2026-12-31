@@ -142,7 +142,7 @@ export function startDots(canvas, game) {
 			const b = box(el(id)), r = b.w * .0155;
 			return { at: b.y + b.h / 2, b, pts, live, r, lead: r * 1.9 };
 		};
-		const s = box(el('shelf')), t = box(el('stop')), f = box(el('game')), ball = game.home();
+		const work = box(el('work')), s = box(el('shelf')), t = box(el('stop')), f = box(el('game')), ball = game.home();
 		footTop = f.y;
 		// A narrow row has no room for every dot side by side, so they share places.
 		const share = Math.ceil(COUNT * 3.6 / s.w), gap = 1 / Math.round((COUNT - 1) / share);
@@ -151,7 +151,8 @@ export function startDots(canvas, game) {
 			figure('hello', hello, 'drift'),
 			figure('people', people, 'drift'),
 			figure('idea', idea, 'aim'),
-			{ at: box(el('work')).y + box(el('work')).h / 2, b: s, pts: row, live: 'hop', r: s.w * gap * .3, lead: Math.max(5, s.w * .0065) },
+			// A tall section would push the shelf off the top before its turn.
+			{ at: Math.min(work.y + work.h / 2, s.y + h * .25), b: s, pts: row, live: 'hop', r: s.w * gap * .3, lead: Math.max(5, s.w * .0065) },
 			figure('home', home, 'stand'),
 			// Everyone else drops away and the orange dot ends the sentence.
 			{ at: t.y, b: { x: 0, y: f.y, w, h: 0 }, pts: shelf, r: 0, stop: [t.x + t.w / 2, t.y + t.h / 2], lead: t.w / 2 },

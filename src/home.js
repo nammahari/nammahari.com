@@ -9,6 +9,7 @@ export const HOME = {
 		{ name: 'tamilnadu.tech', text: 'Tech meetups across Tamil Nadu, on one page. Made with Justin.', url: 'https://tamilnadu.tech', image: '/img/tamilnadu.jpg' },
 		{ name: 'Tamil computing wiki', text: 'Tamil fonts, dictionaries and tools.', url: 'https://wiki.tamilnadu.tech', image: '/img/wiki.svg' },
 		{ name: 'podu.pics', text: 'Turn a picture into a link. Made with Justin.', url: 'https://podu.pics', image: '/img/podu.jpg' },
+		{ name: 'polambal', text: 'A wall for rants and advice. No login, no real name.', url: 'https://polambal.com', image: '/img/polambal.jpg' },
 	],
 	good: { title: 'The best ones look after someone.', text: 'People, a neighbourhood, the land we live on. That’s the work I like best.' },
 	turn: 'And now it’s your turn.',
